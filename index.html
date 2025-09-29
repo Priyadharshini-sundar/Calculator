@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Calculator</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column;
+    }
+    h1 { color: white; margin-bottom: 20px; font-weight: 500; }
+    .calculator {
+      background: rgba(30,30,46,.95); border-radius: 20px; padding: 20px;
+      box-shadow: 0 15px 40px rgba(0,0,0,.4); width: 100%; max-width: 320px;
+    }
+    .display { background: rgba(17,17,27,.8); border-radius: 12px; padding: 15px; margin-bottom: 20px; text-align: right; }
+    #expression { color: rgba(255,255,255,.6); font-size: 16px; height: 20px; }
+    #display { color: #fff; font-size: 32px; }
+    .buttons { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+    .btn {
+      height: 60px; border: none; border-radius: 15px; font-size: 20px; cursor: pointer;
+      background: rgba(45,45,60,.9); color: #fff;
+    }
+    .btn-operator { background: linear-gradient(135deg,#8b5cf6,#a855f7); }
+    .btn-equals { background: linear-gradient(135deg,#10b981,#059669); }
+    .btn-clear { background: rgba(239,68,68,.2); color: #ef4444; }
+    .btn-zero { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <h1>SIMPLE CALCULATOR</h1>
+  <div class="calculator">
+    <div class="display">
+      <div id="expression"></div>
+      <div id="display">0</div>
+    </div>
+    <div class="buttons">
+      <button class="btn btn-clear" data-action="clear">AC</button>
+      <button class="btn btn-clear" data-action="toggle-sign">±</button>
+      <button class="btn btn-clear" data-action="percent">%</button>
+      <button class="btn btn-operator" data-action="divide">÷</button>
+      <button class="btn" data-number="7">7</button>
+      <button class="btn" data-number="8">8</button>
+      <button class="btn" data-number="9">9</button>
+      <button class="btn btn-operator" data-action="multiply">×</button>
+      <button class="btn" data-number="4">4</button>
+      <button class="btn" data-number="5">5</button>
+      <button class="btn" data-number="6">6</button>
+      <button class="btn btn-operator" data-action="subtract">−</button>
+      <button class="btn" data-number="1">1</button>
+      <button class="btn" data-number="2">2</button>
+      <button class="btn" data-number="3">3</button>
+      <button class="btn btn-operator" data-action="add">+</button>
+      <button class="btn btn-zero" data-number="0">0</button>
+      <button class="btn" data-action="decimal">.</button>
+      <button class="btn btn-equals" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    class Calculator {
+      constructor() {
+        this.display = "0";
+        this.expression = "";
+        this.prev = null;
+        this.op = null;
+        this.wait = false;
+
+        this.d = document.getElementById('display');
+        this.e = document.getElementById('expression');
+
+        //event listeners with arrow functions
+        document.querySelectorAll('.btn').forEach(btn => {
+          btn.addEventListener("click", () => this.click(btn));
+        });
+
+        document.addEventListener("keydown", e => this.key(e));
+
+        this.update();
+      }
+
+      click(btn) {
+        btn.dataset.number
+          ? this.num(btn.dataset.number)
+          : this.act(btn.dataset.action);
+      }
+
+      key(e) {
+        if ("0123456789".includes(e.key)) this.num(e.key);
+        else if (e.key === ".") this.act("decimal");
+        else if (e.key === "+") this.act("add");
+        else if (e.key === "-") this.act("subtract");
+        else if (e.key === "*") this.act("multiply");
+        else if (e.key === "/") { e.preventDefault(); this.act("divide"); }
+        else if (e.key === "=" || e.key === "Enter") this.act("equals");
+        else if (e.key === "Escape") this.act("clear");
+      }
+
+      num(n) {
+        this.display = this.wait ? n : (this.display === "0" ? n : this.display + n);
+        this.wait = false;
+        this.update();
+      }
+
+      act(a) {
+        try {
+          if (a === "decimal" && !this.display.includes(".")) {
+            this.display += this.wait ? "0." : ".";
+          } else if (a === "clear") {
+            this.display = "0"; this.expression = ""; this.prev = null; this.op = null;
+          } else if (a === "equals" && this.prev != null) {
+            this.display = this.calc(this.prev, parseFloat(this.display), this.op);
+            this.expression = ""; this.prev = null; this.op = null;
+          } else if (["add","subtract","multiply","divide"].includes(a)) {
+            const map = { add: "+", subtract: "-", multiply: "×", divide: "÷" };
+            if (this.prev != null) {
+              this.display = this.calc(this.prev, parseFloat(this.display), this.op);
+            }
+            this.prev = parseFloat(this.display);
+            this.op = map[a];
+            this.expression = this.prev + " " + this.op;
+            this.wait = true;
+          } else if (a === "toggle-sign") {
+            this.display = this.display.startsWith("-") ? this.display.slice(1) : "-" + this.display;
+          } else if (a === "percent") {
+            this.display = parseFloat(this.display) / 100;
+          }
+          this.update();
+        } catch (err) {
+          this.display = "Error";
+          this.expression = "";
+          this.update();
+        }
+      }
+
+      calc(a, b, o) {
+        try {
+          if (o === "+") return a + b;
+          if (o === "-") return a - b;
+          if (o === "×") return a * b;
+          if (o === "÷") return b ? a / b : "Error";
+        } catch (err) {
+          return "Error";
+        }
+      }
+
+      update() {
+        this.d.textContent = this.display;
+        this.e.textContent = this.expression;
+      }
+    }
+
+   
+    new Calculator();
+  </script>
+</body>
+</html>
